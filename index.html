@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#050e1b">
+<title>Life — Echoes of the Unseen</title>
+<meta name="description" content="A third-person psychological adventure. Dive through five minds to find Mira Vale.">
+<link rel="icon" href="assets/crane.svg">
+<link rel="preload" as="image" href="assets/remember.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+<canvas id="world"></canvas>
+<section id="home">
+<div class="art"></div><div class="shade"></div>
+<div class="menu">
+<div class="brand"><div class="seal"><i></i><img src="assets/crane.svg" alt=""><i></i></div>
+<h1>LIFE</h1><div class="tag">Echoes of the Unseen</div></div>
+<nav id="play" aria-label="Main menu">
+<button id="new" data-act="new">New Game</button>
+<button id="continue" data-act="continue">Continue</button>
+<button data-act="settings">Settings</button>
+<button data-act="credits">Credits</button>
+</nav>
+</div>
+<footer><span class="hints"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select</span>
+<div class="tools">
+<button id="audio" data-act="sound" title="Toggle sound" aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="muted" d="M16 9l6 6m-6 0 6-6"/></svg></button>
+<button id="fs" data-act="full" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></svg></button></div></footer>
+</section>
+<div id="vignette" hidden></div><div id="echo" hidden></div>
+<canvas id="dust"></canvas>
+<section id="hud" hidden>
+<div class="mission"><small id="where"></small><div id="objective"></div><div id="task"></div></div>
+<div class="toptools"><button data-act="journal" title="Memory journal"><span class="book">◫</span> <kbd>Tab</kbd></button><button data-act="pause" title="Pause">Ⅱ <kbd>Esc</kbd></button></div>
+<div id="marks"></div>
+<div id="caption"></div>
+<div id="prompt"></div>
+<div id="guide"></div>
+<div id="touch"><div id="stick"><b></b></div><div id="actions"></div></div>
+</section>
+<div id="overlay" hidden></div>
+<div id="toast" role="status"></div>
+<div id="veil" hidden><canvas id="tunnel"></canvas><div id="arrival"></div></div>
+<div id="grain"></div>
+</main>
+<script type="module" src="life.js"></script>
+</body></html>
