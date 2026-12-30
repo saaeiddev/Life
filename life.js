@@ -1,3 +1,4 @@
+import {playIdea,reward} from './ideas.js'
 import * as T from './vendor.js'
 import {cases,endings,layers,imagine} from './archive.js'
 import {build,waterHeight} from './world.js'
@@ -10,6 +11,7 @@ const coarse=matchMedia('(pointer:coarse)').matches
 const saved=key=>{try{return JSON.parse(localStorage.getItem('life.v1.'+key))}catch{return null}}
 const store=(key,data)=>{try{localStorage.setItem('life.v1.'+key,JSON.stringify(data));return true}catch{notice('Storage unavailable. Keep this tab open.');return false}}
 let settings={sound:true,music:61,fx:80,subs:true,high:!coarse,sensitivity:50,motion:!matchMedia('(prefers-reduced-motion:reduce)').matches,...saved('settings')}
+let renderScale=1,slowFrames=0,lastMotion=0
 let state,level,renderer,cam,mode='menu',page='',buttons=[],selection=0,handlers=[],escapeTo,focusOn='',echo=false,captionEnd=0,clock=0,toastTimer,entered=0,foot=0,reach=0,flash=0,move=0,gamepad=null
 let pitch=.235,position=new T.Vector3(),aim=new T.Vector3(),keys={},walkX=0,walkY=0,lastSave=0,enemy={x:-3,z:2,r:0},journalFrom,extension,thread=[],camInit=false
 const rand=(a,b)=>a+Math.random()*(b-a)
@@ -23,7 +25,7 @@ function save(slot='auto'){if(!state)return;lastSave=clock;return store(slot,{..
 function read(slot){const data=saved(slot);return data?.version===1&&cases[data.c]?data:null}
 function fit(){
  let w=innerWidth,h=innerHeight
- if(renderer){renderer.setPixelRatio(Math.min(settings.high?1.55:1,devicePixelRatio)*Math.min(1,(settings.high?1900:1100)/w));renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?68:54;cam.updateProjectionMatrix()}
+ if(renderer){renderer.setPixelRatio(Math.min(settings.high?1.55:1,devicePixelRatio)*renderScale*Math.min(1,(settings.high?1900:1100)/w));renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?68:54;cam.updateProjectionMatrix()}
  for(let el of [$('dust'),$('tunnel')]){el.width=w;el.height=h}
 }
 function select(i,noise=false){
@@ -38,7 +40,7 @@ function bindButtons(place,idx=0){
  for(let b of buttons)b.onpointerenter=e=>{if(e.pointerType==='mouse'&&buttons[selection]!==b)select(buttons.indexOf(b),true)}
  select(idx)
 }
-function resetInput(){keys={};walkX=walkY=0;cursor.id=null;$('stick').firstChild.style.transform=''}
+function resetInput(){lastMotion=performance.now();keys={};walkX=walkY=0;cursor.id=null;$('stick').firstChild.style.transform=''}
 function title(){
  resetInput();mode='menu';page='';panel.hidden=true;menu.hidden=false;hud.hidden=true;$('echo').hidden=$('vignette').hidden=true
  if(level){level.dispose();level=null;renderer.renderLists.dispose()}
@@ -79,12 +81,12 @@ function begin(){
  modal('opening','Prologue   /   02:17 AM','The sixth signal',para('Six months ago, five people fell into comas during a LUCIDA trial. My sister Mira disappeared from the laboratory. The Institute declared her dead.')+para('Tonight her voice came through a patient’s monitor.'),[['Enter the ward',()=>{save();resume();caption('Aren Vale   /   Former researcher, LUCIDA Institute',4.5)}]],title,'story')
 }
 function loadScene(){
- level?.dispose();level=build(state,settings.high);camInit=false;pitch=.235;move=0;enemy={x:-4,z:3,r:0};echo=false;entered=clock
+ level?.dispose();level=build(state,settings.high&&renderScale>=.6);camInit=false;pitch=.235;move=0;enemy={x:-4,z:3,r:0};echo=false;entered=clock
  $('echo').hidden=true;$('caption').textContent='';score(state);resetInput()
  extension=null
  const key=state.seed+':'+state.c+':'+state.layer
  if(state.layer>=0)imagine(cases[state.c],state.layer,state.choices.at(-1)).then(line=>{if(state&&key===state.seed+':'+state.c+':'+state.layer)extension=line}).catch(()=>{})
- if(state.replay)echo=false
+ if(state.replay)caption(cases[state.c].first)
  updateHUD();draw(0)
 }
 function loadSave(slot='auto'){
@@ -109,7 +111,7 @@ function options(back){
  const range=(id,label)=>'<label class="row">'+label+'<input type="range" min="0" max="100" data-range="'+id+'" value="'+settings[id]+'"></label>'
  const toggle=(label,k,a='On',b='Off',n)=>[label+'  ·  '+(settings[k]?a:b),()=>{
    settings[k]=!settings[k];configuration()
-   if(k==='high'){fit();if(state)loadScene()}
+   if(k==='high'){renderScale=1;slowFrames=0;fit();if(state)loadScene()}
    options(back);select(n)
  }]
  modal('settings','Preferences','Settings',range('music','Music')+range('fx','Sound effects')+range('sensitivity','Camera sensitivity'),[
@@ -168,7 +170,7 @@ function enterLayer(layer,returning=false){
    const prev=cases[s.c-1],choice=s.choices.at(-1)
    say([['Recovery ward   /   '+prev.name,prev.after[choice?0:1]],['LUCIDA','Next patient. '+d.name+'. '+d.role+'. '+(choice?'A second pulse has joined Mira’s signal.':'The Curator has sealed another channel.')]])
   }else if(!returning){
-   caption(layer===0?d.role+'   /   '+d.areas[0]:layer===1?d.clue:'Look for the ring of light. Follow the events in time.',8)
+   caption(layer===0?d.role+'   /   '+d.areas[0]:layer===1?d.clue:'An idea was left unfinished. Bring it to life.',8)
   }
  })
 }
@@ -228,7 +230,7 @@ function command(key){
   if(s.layer<0)return notice('Echo Vision requires an active neural link.')
   echo=!echo;cue('scan');updateHUD();$('echo').hidden=!echo;return
  }
- if(key==='KeyC'){keys.toggle=!keys.toggle;return}
+ if(key==='KeyC'){keys.toggle=!keys.toggle;notice(keys.toggle?'Sneaking':'Walking');return}
  if(key==='KeyR'&&m?.id!=='cross'){if(s.layer>=0)lucid();return}
  if(!m){
   if(p.free&&key==='KeyE')lucid()
@@ -237,6 +239,13 @@ function command(key){
  }
  if(key!=='Key'+m.key&&!(key==='KeyE'&&m.key==='R')){notice('Press '+m.key+'   ·   '+m.name);return}
  reach=1;flash=1;cue('echo')
+ if(m.id.startsWith('idea')){
+  const result=playIdea(s,Number(m.id.slice(4)))
+  if(s.c===0)cue('key',s.passed?2:0)
+  if(s.passed){log(s,reward[s.c],result);caption(result);cue('scan')}
+  else notice(result)
+  updateHUD();save();return
+ }
  if(m.id.startsWith('bed')){
   let i=Number(m.id.slice(3)),person=cases[i]
   return say([[person.name+'   /   '+person.role,i<s.c?person.after[s.choices[i]?0:1]:i===s.c?'Deep coma. Neural activity detected. A second signal is buried in the waveform.':'Stable. The signal is locked to the previous patient.']])
@@ -292,12 +301,13 @@ function uiKey(k){
 }
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey)return
+ if(!e.repeat&&mode==='world'&&performance.now()-lastMotion>90)advanceMotion(performance.now())
  if(e.target.type==='range'&&e.code.startsWith('Arrow'))return
  if(['Tab','Space','Enter','ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].includes(e.code))e.preventDefault()
  keys[e.code]=true
  if(!e.repeat)uiKey(e.code)
 })
-document.addEventListener('keyup',e=>keys[e.code]=false)
+document.addEventListener('keyup',e=>{if(mode==='world'&&performance.now()-lastMotion>35)advanceMotion(performance.now());keys[e.code]=false})
 window.addEventListener('blur',resetInput)
 world.addEventListener('pointerdown',e=>{if(mode==='world'){world.setPointerCapture(e.pointerId);cursor.id=e.pointerId;cursor.x=e.clientX;cursor.y=e.clientY}})
 world.addEventListener('pointermove',e=>{
@@ -374,7 +384,7 @@ function draw(dt,sneak=0){
  }
  const smooth=camInit?1-Math.exp(-dt*(talk?5.8:15)):1
  position.lerp(cameraPoint,smooth);aim.lerp(look,smooth);camInit=true
- cam.position.copy(position);cam.lookAt(aim)
+ cam.position.copy(position);cam.lookAt(aim);cam.updateMatrixWorld()
  const p=plan(s,echo)
  level.update(clock,dt,s,move,reach,sneak,!!talk,echo,p.items.find(m=>m.lead),enemy,flash)
  renderer.render(level.scene,cam)
@@ -384,7 +394,7 @@ let lastHUD=''
 function updateHUD(){
  if(!state)return
  const p=plan(state,echo),s=state,hub=s.layer<0
- $('objective').textContent=p.goal;$('task').textContent=p.hint
+ $('objective').textContent=p.goal;$('task').textContent=coarse?p.hint.replace('Press Q','Tap Echo').replace('press F','tap Recall').replace('Press R','Tap Shift').replace('Hold C','Tap Sneak').replace('Tab','the journal'):p.hint
  $('where').textContent=chapterName()+(echo?'   ·   Echo Vision':'')
  let hint=[['WASD','Move'],['Drag','Look'],['Shift','Run'],['E','Interact']]
  if(!hub){hint.push(['Q','Echo'],['F','Resonate']);if(s.met)hint.push(['R','Shift']);if(s.c===3)hint.push(['C','Sneak'])}
@@ -392,15 +402,21 @@ function updateHUD(){
  $('actions').innerHTML=[['KeyE','Use'],...(!hub?[['KeyQ','Echo'],['KeyF','Recall']]:[]),...(s.met?[['KeyR','Shift']]:[]),...(s.c===3?[['KeyC','Sneak']]:[])].map(([k,a])=>'<button data-act="'+k+'">'+a+'</button>').join('')
  lastHUD='';$('marks').replaceChildren();$('prompt').textContent=''
 }
+$('prompt').addEventListener('click',()=>{
+ if(mode!=='world')return
+ const close=plan(state,echo).close
+ if(close)command('Key'+close.key)
+})
 function markers(p){
  let close=p.close,all=[...p.items,...p.extras.filter(m=>echo||near(state,m)<3.6)]
  let id=all.map(m=>m.id).join('-')+'/'+close?.id
  if(id!==lastHUD){
   lastHUD=id
   $('marks').innerHTML=all.map((m,i)=>'<div class="mark '+(i>=p.items.length?'dim':'')+'"><i></i><span></span></div>').join('')
-  $('prompt').innerHTML=close?'<kbd>'+close.key+'</kbd>'+close.name:''
+  $('prompt').innerHTML=close?'<kbd>'+(coarse?'Tap':close.key)+'</kbd>'+close.name:''
  }
- if(clock>captionEnd)$('caption').textContent=''
+ if(state.layer===2&&state.c===2&&!state.passed&&!state.woven)$('task').textContent=p.hint
+ if(clock>captionEnd&&$('caption').textContent)$('caption').textContent=''
  all.forEach((m,i)=>{
   let el=$('marks').children[i]
   el.hidden=m===close
@@ -454,14 +470,32 @@ function dive(now){
  }
  if(u>=1){veil.hidden=true;transit=null;tr.done()}
 }
+// Physics uses bounded substeps so that keyboard taps survive a late frame.
+function advanceMotion(now){
+ let remaining=clamp((now-lastMotion)/1000,0,1.8),sneak=0
+ lastMotion=now
+ while(remaining>.0001){
+  const step=Math.min(remaining,.06)
+  sneak=moveHero(step)
+  remaining-=step
+ }
+ return sneak
+}
 let last=0
 function frame(now){
- const dt=Math.max(.001,Math.min(.08,(now-last)/1000));last=now;poll(dt)
+ const elapsed=(now-last)/1000,dt=clamp(elapsed,.001,.12);last=now;poll(dt)
+ if(mode==='world'&&elapsed>.068&&clock>entered+.19){
+  slowFrames+=elapsed>.23?3:1
+  if(slowFrames>=9&&renderScale>.47){
+   renderScale=Math.max(.46,renderScale*.74);slowFrames=0;fit()
+   if(renderScale<.6)level.lite()
+  }
+ }else slowFrames=Math.max(0,slowFrames-1)
  if(mode==='travel')dive(now)
  else if(mode==='world'||(mode==='panel'&&page==='dialog')){
-  clock+=dt;flash=Math.max(0,flash-dt*1.43);reach=Math.max(0,reach-dt*1.63)
+  clock+=Math.min(.36,elapsed>0?elapsed:dt);flash=Math.max(0,flash-dt*1.43);reach=Math.max(0,reach-dt*1.63)
   let sneak=0
-  if(mode==='world')sneak=moveHero(dt);else move=0
+  if(mode==='world')sneak=advanceMotion(Math.max(now,lastMotion));else move=0
   draw(dt,sneak)
  }else if(!menu.hidden)dust(now/1000)
  requestAnimationFrame(frame)

@@ -1,5 +1,5 @@
 // Crossfaded sections of the original score, with realtime Foley and scanner cues.
-let ctx,music,fx,buffer,source,active,wind,air,cfg,idx=0
+let ctx,music,fx,buffer,source,active,wind,air,cfg,idx=0,layer=-1
 const ranges=[[0,23.9],[24,47.9],[48,61.8],[61.8,72],[72,95.85]]
 export function volume(settings,quiet=false){
  cfg=settings
@@ -37,6 +37,7 @@ function play(i){
 }
 export function score(s){
  const i=s&&s.layer!==-1?s.c:0
+ layer=s?.layer??-1
  if(wind)wind.gain.setTargetAtTime(s?.layer===1?[.08,.12,.19,.05,.09][i]:.024,ctx.currentTime,.6)
  if(i!==idx){idx=i;play(i)}
 }
@@ -56,7 +57,11 @@ export function cue(event,n=0){
  if(event==='hover')sound(780,450,.057,.032)
  if(event==='scan'){sound(280,1240,.62,.086);sound(3600,270,.78,.087,0,true)}
  if(event==='dive'){sound(74,31,2.52,.38);sound(95,4600,2.22,.42,0,true);sound(900,94,1.97,.28,.84,true);sound(1280,227,1.77,.27,.68)}
- if(event==='echo'){sound(586,584,1.35,.122);sound(1173,1169,2.07,.043,.045)}
+ if(event==='echo'){
+  const f=[586,741,392,493,659][idx]
+  sound(f,f*.996,layer===2?2.45:1.35,.12);sound(2*f,f*1.995,2.07,.043,.045)
+  if(layer===1)sound(2*f,f*.98,2.11,.037,.27)
+ }
  if(event==='key'){let f=[196,293.66,392][n];sound(f,f,1.7,.21);sound(f*2,f*2,1.1,.07);sound(f*3,f*3,.9,.026)}
  if(event==='fail'){sound(190,54,.68,.18);sound(530,115,.56,.27,0,true)}
  if(event==='water')sound(360,900,.92,.35,0,true)

@@ -1,3 +1,4 @@
+import {ideaModels} from './ideas.js'
 import * as T from './vendor.js'
 import {PI,ink,gold,iron,ivory,amber,put,group,mesh,mat,box,oval,cyl,ring,path,fold,paper,person,bake} from './sculpt.js'
 import {cases,rng} from './archive.js'
@@ -135,7 +136,7 @@ function hall(p,c,accent,rand,hub,station,cathedral){
     box(w,surface,q*2.25,4,.02,.57,6.8,.5)
     box(w,gold,q*2.03,4,.31,.06,5.6,.06)
    }
-   if((j%2&&c===0&&!hub)||station||c===3&&!hub&&!cathedral){
+   if((j%2&&c===0&&!hub)||(station&&s===1)||c===3&&!hub&&!cathedral){
     box(w,surface,0,4,.05,4.14,5.58,.33)
     if(c===0&&!hub){
      for(let k=0;k<6;k++){
@@ -349,7 +350,7 @@ export function build(s,hq){
    for(let i of sides){box(h,ink,0,1.79,0,8.2,.054,.21,i*.65);box(h,iron,i*.84,-1.23,0,.12,.12,3.41);box(h,ink,i*.65,-.95,0,.087,.61,.087)}
   }
  }
- if(!indoor||hub||cathedral||c===1){
+ if((!indoor&&c!==0)||hub||cathedral||c===1){
   for(let i=0;i<70;i++){
    let x=rand()*88-44,z=rand()*83-50
    if(Math.abs(x)<15&&Math.abs(z)<21)continue
@@ -418,7 +419,7 @@ export function build(s,hq){
    const mira=person(scene,5);mira.root.position.set(-1.75,0,-10.8);haze(mira.root,a,0,1,.1,2,3,.67)
   }
  }
- if(!city&&hq&&!station)mirrors.push(mirror(scene,22.94,34.96,.014,0,false,c===0&&memory?.137:.269,true))
+ if(!city&&hq&&!station&&!(c===0&&l>0)&&!(cathedral&&!memory))mirrors.push(mirror(scene,22.94,34.96,.014,0,false,c===0&&memory?.137:.269,true))
  if((c===0&&!memory&&!hub)||station||cathedral&&!memory){
   const y=station?.52:-.91
   if(hq){flood=mirror(scene,146,146,y,0,true,.83,hq);mirrors.push(flood)}
@@ -433,6 +434,8 @@ export function build(s,hq){
   const q=mesh(p,new T.CylinderGeometry(.31,2.9,11,16,1,true),new T.MeshBasicMaterial({color:a,transparent:true,opacity:.029,blending:T.AdditiveBlending,depthWrite:false}),j*3.5,4,-6+j*4)
   q.rotation.z=.53
  }
+ const challenge=ideas?ideaModels(scene,s):null
+ const vision=visions(scene,p,s,rand,a,hq)
  bake(p)
  const hero=person(scene),shadowHero=shade(hero.root,0,0,1.41,.975)
  const crane=paper(scene,0,1.72,0,1.25);haze(crane,amber,0,.1,0,1.5)
@@ -445,6 +448,7 @@ export function build(s,hq){
  const glints=pads(c).map(([x,z])=>haze(scene,0xafffff,x,1.1,z,3.7,3.7,1))
  const aura=haze(scene,a,0,0,0,9,7,.6)
  function update(t,dt,state,v,reach,sneak,talk,echo,target,enemy,flash){
+  vision.run(t,dt,state);challenge?.(t,state,echo)
   const pos=hero.root.position;rim.position.set(pos.x+1,2.34,pos.z+1)
   hero.animate(t,dt,v,reach,sneak);companion?.animate(t,dt,0,talk?.24:0,0,talk)
   if(train)train.position.z=((t*6.8+22)%88)-44
@@ -468,12 +472,163 @@ export function build(s,hq){
   rim.intensity=4+flash*23
  }
  function dispose(){
+  vision.dispose()
   mirrors.forEach(o=>o.dispose())
   scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!o.material.userData.persistent)o.material.dispose()})
  }
- return {scene,update,dispose,hero:hero.root,companion:companion?.root}
+ function lite(){
+  for(const mirror of mirrors){
+   if(mirror===flood)continue
+   mirror.visible=false
+  }
+  for(const m of mirrors)if(m===flood)m.getRenderTarget().setSize(220,116)
+ }
+ return {scene,update,dispose,lite,hero:hero.root,companion:companion?.root}
 }
 export const pads=c=>[[ -5.35,c===2?3:2],[0,c===1?-2:.06],[5.35,c===3?5:2]]
 export const optional=s=>[s.layer===0?7.4:-7.35,1.61,s.layer===2?-6.65:9.6]
 export const waterHeight=(s,t)=>s.solved?.033:.56+Math.sin(t*.64)*.116+.09*Math.sin(t*.23)-s.seq.length*.14
 
+
+// Architectural details specific to a mind. All variation is deterministic per save.
+function visions(scene,p,s,rand,a,hq){
+ const d=cases[s.c],l=s.layer,c=s.c,instances=[],pulses=[],flocks=[],threads=[]
+ let door,clockhand,portalGlow
+ const cloud=canvas(256,128,g=>{
+  for(let i=0;i<34;i++){
+   let x=42+rand()*172,y=53+rand()*27,r=rand()*24+19
+   const k=g.createRadialGradient(x,y,0,x,y,r);k.addColorStop(0,'#ffefe59a');k.addColorStop(1,'#eee6ff00');g.fillStyle=k;g.fillRect(0,0,256,128)
+  }
+ })
+ if(c===1&&l===1){
+  for(let i=0;i<28;i++){
+   const phi=i*2.4,r=22+rand()*27
+   let o=put(scene,new T.Sprite(new T.SpriteMaterial({map:cloud,opacity:.76,transparent:true,depthWrite:false})),Math.sin(phi)*r,rand()*13-9,Math.cos(phi)*r)
+   o.scale.set(23,9.7,1);instances.push(o)
+  }
+  for(const sign of sides)for(let k=0;k<5;k++){
+   const q=group(p,sign*(14+rand()*8),rand()*6-4,k*8-18)
+   cyl(q,ivory,0,0,0,3.8,.72);cyl(q,iron,0,-.52,0,3.21,.43)
+   ring(q,light(0xffde9d),0,-.74,0,3.13,.052).rotation.x=PI/2
+   for(let j=0;j<4;j++)tower(q,rand()*3-1.5,0,rand()*3-1.5,rand()*7+2,.98,0xc0c9d0,amber)
+  }
+ }
+ if(c===2&&l===1){
+  for(let j=0;j<16;j++){
+   const x=-9.44+rand()*18.88,z=rand()*30-15
+   const sheet=box(scene,new T.MeshBasicMaterial({color:0x9fe5ee,transparent:true,opacity:.33,depthWrite:false}),x,rand()*6,z,.014,rand()*.83+.24,.014)
+   instances.push(sheet)
+  }
+  for(let j=0;j<2;j++)box(p,iron,-11.8-j*1.14,.36,0,.1,.28,66)
+  const q=group(p,0,6.12,-11.66);ring(q,gold,0,0,0,1.22,.082);cyl(q,ink,0,0,0,1.19,.084).rotation.x=PI/2
+  for(let k=0;k<12;k++)box(q,light(amber),Math.sin(k*PI/6),Math.cos(k*PI/6),.062,.056,.18,.015).rotation.z=-k*PI/6
+  box(q,light(amber),.21,-.19,.067,.067,.61,.028).rotation.z=.82
+  clockhand=group(scene,0,6.12,-11.56)
+  box(clockhand,light(amber),0,.46,0,.046,.98,.054)
+ }
+ if(c===3&&l===1){
+  for(const sign of sides)for(let j=0;j<4;j++){
+   const t=group(scene,sign*8.46,0,j*6-10)
+   box(t,0x561534,0,2.95,0,2.96,5.91,.121)
+   for(let k=0;k<10;k++)cyl(t,k%2?0x832747:0x621b3c,.3*k-1.35,2.98,.02,.194,5.92)
+   for(let k of sides)box(t,gold,k*1.49,2.98,0,.047,6.1,.42)
+   ring(t,light(0xfcdf96),0,4,.27,1.19,.034,PI)
+   bake(t);instances.push(t)
+  }
+ }
+ if(c===0&&l===1){
+  for(let k=0;k<65;k++){
+   let z=rand()*38-18,x=(k%2?1:-1)*(12+rand()*24)
+   box(p,light(k%5?0x82b2c9:0xe9aa79),x,-.85+rand()*.22,z,rand()*3+.2,.014,.027)
+  }
+  for(let i=0;i<31;i++){
+   let q=group(p,0,0,-10.65),x=(i-15)*.71
+   box(q,ivory,x,.042,0,.68,.054,3.1)
+   if(i<30&&![1,4].includes(i%7))box(q,ink,x+.35,.108,-.59,.38,.095,1.91)
+  }
+ }
+ if(l===2||l===1&&c===4){
+  for(let j=0;j<3;j++){
+   let curve=[]
+   const side=j===1?-1:1
+   for(let i=0;i<=26;i++){
+    let t=i/26,amp=Math.sin(PI*t)
+    curve.push([Math.cos(t*7+j)*amp*(5+j*2)*side,.35+amp*(1+j*1.5)+.87*Math.sin(t*7)*amp,10-t*22])
+   }
+   const q=group(scene)
+   path(q,light(j===2?amber:a),curve,.012,70)
+   const small=curve.map(([x,y,z])=>[x+.19,y+.13,z+.19])
+   path(q,light(amber),small,.005,70);bake(q)
+   threads.push(q)
+   const curve3=new T.CatmullRomCurve3(curve.map(q=>new T.Vector3(...q)))
+   const mote=haze(q,a,0,0,0,1.24,1.24)
+   pulses.push({curve3,mote})
+  }
+ }
+ if(l===2){
+  door=group(scene,0,0,-4.72)
+  for(let j=0;j<16;j++)path(door,light(j%3?a:amber),[[-10.8,j*.33,0],[-4,j*.35+Math.sin(j*.47),0],[0,j*.22+.11,.12],[4,j*.33+.32*Math.cos(j*.46),0],[10.8,j*.27,0]],.013,36)
+  bake(door)
+ }
+ if(l===0&&c===0){
+  // When the duet returns the two halves of the house appear together.
+  for(let k of sides){
+   for(let j=0;j<3;j++){
+    const q=group(p,k*8.82,0,-10+j*10)
+    oval(q,0x58262a,0,.46,0,.57,.194,.61)
+    oval(q,0x883428,k*.39,.89,0,.23,.7,.62)
+    for(let i of sides){
+     oval(q,0x7b2b23,0,.63,i*.53,.55,.13,.14)
+     for(let u of sides)cyl(q,gold,.34*u,.21,i*.36,.042,.41)
+    }
+   }
+   if(s.found)for(let j=0;j<4;j++)lamp(p,k*3.23,.57,j*4-12,amber,1.08)
+  }
+ }
+ if(l>=0){
+  // Keep the symbolic flock out of the player's collision paths.
+  for(let j=0;j<(hq?8:4);j++){
+   const f=paper(scene,0,0,0,.72+rand()*.75)
+   flocks.push({f,offset:rand()*6.28,h:rand()*3+3.3})
+  }
+ }
+ if(l===-1){
+  for(let s of sides)for(let j=0;j<3;j++){
+   if(j===2&&s===1)continue
+   const q=group(p,s*9,0,9-9*j);q.rotation.y=-s*PI/2
+   for(let i of sides){
+    box(q,iron,i*1.12,1.71,0,.18,3.4,.42)
+    box(q,light(a),i*1.12,2.17,.23,.062,2.12,.036)
+   }
+   box(q,ink,0,2.79,0,2.25,1.24,.19)
+   for(let i=0;i<28;i++)box(q,light(a),i*.064-.87,2.78,.116,.033,.062+Math.pow(Math.cos(i*.32),16)*.51,.028)
+   path(q,iron,[[-1,3.15,0],[-1,3.83,.47],[0,3.57,1.29],[0,1.49,1.66]],.053)
+  }
+  for(let x of [-2.72,2.72])for(let j=0;j<14;j++)box(p,light(0x9addff),x,.04,-14+j*2,.09,.03,.69)
+ }
+ if(c===4&&l===2)portalGlow=haze(scene,amber,0,3,-13.1,13,16,.55)
+ return {
+  run(t,dt,state){
+   for(let i=0;i<instances.length;i++){
+    const o=instances[i]
+    if(c===1)o.position.x+=Math.cos(t*.17+i)*dt*.42
+    if(c===2)o.position.y=((15+i*.74-t*5.2)%7+7)%7
+    if(c===3)o.rotation.y=Math.sin(i*1.65+t*.71)*1.23
+   }
+   if(clockhand)clockhand.rotation.z=-t*.39
+   if(door)door.position.y+=((state.woven?-7:0)-door.position.y)*Math.min(1,dt*4)
+   if(portalGlow)portalGlow.material.opacity=.64+.17*Math.sin(t)
+   for(let i=0;i<threads.length;i++){
+    let visible=c===4||state.woven||state.replay||state.opt.includes(c*3+l)||c===0
+    threads[i].visible=!!visible
+    if(visible){let u=(t*.15+.31*i)%1;pulses[i].mote.position.copy(pulses[i].curve3.getPoint(u))}
+   }
+   flocks.forEach(({f,offset,h},j)=>{
+    const swing=t*.37+offset
+    f.position.set(Math.sin(swing)*8,h+.63*Math.sin(t*1.13+j),-9+5*Math.cos(swing))
+    f.rotation.set(.16*Math.sin(t*3.21+offset),swing,.15*Math.sin(t+j))
+    f.visible=l!==0||state.found||state.replay
+   })
+  },dispose(){cloud.dispose()}
+ }
+}

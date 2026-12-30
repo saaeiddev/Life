@@ -10,7 +10,7 @@ Six months after a failed LUCIDA experiment, Aren Vale hears his missing sister 
 
 ## Playing
 
-Choose **New Game**, then **Enter the ward**. Walk to the left console below the gold paper crane. When the prompt appears, press **E**. The first dive starts at the large ring after the two transmissions. The journal keeps your clues. Look for pale blue traces in Echo Vision for optional memories.
+Choose **New Game**, then **Enter the ward**. Walk to the left console below the gold paper crane. When the prompt appears, press **E**. The first dive starts at the large ring after the two transmissions. The journal keeps your clues. Each Idea world has a separate challenge before its timeline can be reconstructed. Look for pale blue traces in Echo Vision for optional memories.
 
 | Action | Keyboard and mouse | Standard controller |
 | --- | --- | --- |
@@ -47,6 +47,7 @@ Serve the repository root over HTTP, for example with `python3 -m http.server 80
 - `life.js` handles input, camera, narrative, transitions, saves and UI.
 - `journey.js` handles objectives, interactions, progression and collision.
 - `archive.js` holds case data and the optional generation layer.
+- `ideas.js` contains the five environmental challenges and their interactive models.
 - `world.js` and `sculpt.js` build and animate the environments and cast.
 - `sound.js` mixes the four movements of the original score and interactive effects.
 - `vendor.js` bundles Three.js r180, Reflector and mergeGeometries. See [third-party notices](NOTICES.txt).

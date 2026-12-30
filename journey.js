@@ -1,10 +1,11 @@
+import {challenge} from './ideas.js'
 import {cases,layers,aside} from './archive.js'
 import {pads,optional} from './world.js'
 export function fresh(seed=Math.floor(9e6*Math.random())){
  return {version:1,seed,c:0,hub:0,choices:[],notes:[],opt:[],...reset()}
 }
 export function reset(){
- return {layer:-1,x:0,z:12.45,yaw:0,replay:0,found:false,met:false,seq:[],solved:false,crossed:false,woven:false}
+ return {layer:-1,x:0,z:12.45,yaw:0,replay:0,found:false,met:false,seq:[],solved:false,crossed:false,woven:false,passed:false,trial:0}
 }
 export const restored=s=>s.choices.filter(Boolean).length
 export const consent=s=>restored(s)>=3||new Set(s.opt.map(k=>Math.floor(k/3))).size===5
@@ -38,14 +39,15 @@ export function plan(s,echo){
    }else if(!s.crossed){goal='Cross to the far ring';hint=s.c===1?'Stay on the bridge until you reach the far side.':'The path to the Idea world is open.';items=[pt('cross',0,-11.35,'Enter the Idea world','R')]}
    else {goal='Return to the Idea world';hint='Press R for Lucid Shift.';free=true}
   }else{
-   if(!s.woven){goal='Reconstruct the hidden story';hint='At the ring, connect the three Thought Threads.';items=[pt('threads',0,1,'Connect Thought Threads')]}
+   if(!s.passed&&!s.woven){[goal,hint,items]=challenge(s,echo)}
+   else if(!s.woven){goal='Reconstruct the hidden story';hint='At the ring, connect the three Thought Threads.';items=[pt('threads',0,1,'Connect Thought Threads')]}
    else{goal=s.c===4?'Confront the Curator':'Attune to '+d.name;hint=s.c===4?'Make a choice for the five minds.':'Your decision will follow them back to the ward.';items=[pt('resolve',0,-11.65,s.c===4?'Face the Curator':'Emotional Attunement')]}
   }
   if(echo&&!s.opt.includes(s.c*3+l)){
    const [x,,z]=optional(s);extras.push(pt('extra',x,z,'Hidden recollection','F'))
   }
  }
- if(items.length===1&&items[0].id!=='resonate')items[0].lead=true
+ if(items.length===1&&items[0].id!=='resonate'&&!(s.layer===2&&s.c===2&&!s.passed))items[0].lead=true
  let close=[...items,...extras].filter(m=>near(s,m)<(m.id.startsWith('pad')?2.54:2.48)).sort((a,b)=>near(s,a)-near(s,b))[0]
  return {goal,hint,items,extras,close,free}
 }
